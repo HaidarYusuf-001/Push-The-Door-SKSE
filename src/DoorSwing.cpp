@@ -105,7 +105,7 @@ namespace
 
 	// Nodes moved by the "Open" sequence. Empty for doors without one (for example
 	// Havok behaviour doors), which are therefore left vanilla.
-	std::vector<RE::NiAVObject*> AnimatedNodes(RE::NiAVObject* a_root)
+	std::vector<RE::NiAVObject*> FindAnimatedNodes(RE::NiAVObject* a_root)
 	{
 		std::vector<RE::NiAVObject*> out;
 		auto manager = FindManager(a_root);
@@ -133,7 +133,7 @@ namespace
 
 	Door* Track(RE::TESObjectREFR& a_ref, RE::NiAVObject* a_root)
 	{
-		const auto objects = AnimatedNodes(a_root);
+		const auto objects = FindAnimatedNodes(a_root);
 		Untrack(a_ref.GetFormID());
 		if (objects.empty()) return nullptr;
 
@@ -451,6 +451,8 @@ namespace
 namespace DoorSwing
 {
 	bool IsSwingDoor(RE::NiAVObject* a_root) { return !AnimatedNodes(a_root).empty(); }
+
+	std::vector<RE::NiAVObject*> AnimatedNodes(RE::NiAVObject* a_root) { return FindAnimatedNodes(a_root); }
 
 	void OnPostLoadGame() { RestoreLoadedDoors(); }
 

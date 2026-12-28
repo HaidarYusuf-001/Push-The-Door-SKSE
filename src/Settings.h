@@ -18,6 +18,8 @@ struct Settings
 	bool autoOpenNPCs{ true };
 	bool autoOpenWhileSneaking{ false };
 	float autoOpenDistance{ 200.0f };
+	// free NPCs that keep walking into an open door
+	bool unstuckNPCs{ true };
 
 	void Load()
 	{
@@ -36,5 +38,6 @@ struct Settings
 		autoOpenWhileSneaking = flag(L"AutoOpen", L"bAutoOpenWhileSneaking", autoOpenWhileSneaking);
 		const int distance = read(L"AutoOpen", L"iAutoOpenDistance", static_cast<int>(autoOpenDistance));
 		autoOpenDistance = static_cast<float>(std::clamp(distance, 100, 400));
+		unstuckNPCs = flag(L"Unstuck", L"bUnstuckNPCs", unstuckNPCs);
 	}
 };

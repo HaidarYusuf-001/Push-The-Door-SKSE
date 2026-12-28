@@ -2,6 +2,6 @@
 
 namespace AutoOpen
 {
-	void Install();  // only called when bAutoOpen=1
-	void Reset();    // forget runtime state (new game / load)
+	void Tick(RE::PlayerCharacter& a_player);  // called every frame on the main thread
+	void Reset();                              // forget runtime state (new game / load)
 }

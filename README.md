@@ -10,6 +10,7 @@ Optionally, doors can also open by themselves when the player or an NPC walks to
 
 - Doors swing away from the player and from NPCs
 - Optional auto open (off by default)
+- Frees NPCs that keep walking into an open door
 - No ESP, no Papyrus scripts, no mesh edits
 - Safe to install or remove in the middle of a playthrough
 - Works without any configuration
@@ -52,6 +53,11 @@ If you used an earlier test build, delete `AdaptiveDoors.dll` / `SmartDoorDirect
 | `bAutoOpenNPCs` | 1 | NPCs trigger auto open (near the player only) |
 | `bAutoOpenWhileSneaking` | 0 | Auto open while you sneak |
 | `iAutoOpenDistance` | 200 | Trigger distance, 100 to 400 |
+| `bUnstuckNPCs` | 1 | Free NPCs stuck on an open door |
+
+### About stuck NPCs
+
+An open door can cover the only path an NPC has. If an NPC next to an open door keeps trying to move but stays in the same spot for about 2 seconds, the moving part of that door stops colliding. Collision returns after at least 4 seconds once the doorway is clear, after 20 seconds at most, or when the door closes. The frame stays solid. During that time the player can also walk through that door leaf. Only doors within 3000 units of the player are checked.
 
 ### About auto open
 
@@ -80,7 +86,7 @@ ctest --preset release
 powershell -ExecutionPolicy Bypass -File .\package.ps1
 ```
 
-Output: `build\Release\PushTheDoor.dll` and `PushTheDoor-0.2.0.zip`. The first build takes a while because dependencies are compiled.
+Output: `build\Release\PushTheDoor.dll` and `PushTheDoor-0.3.0.zip`. The first build takes a while because dependencies are compiled.
 
 If `$env:VCPKG_ROOT` is empty:
 
@@ -108,6 +114,8 @@ The log is at `Documents\My Games\Skyrim Special Edition\SKSE\PushTheDoor.log` (
 - [ ] Save with a reversed door open, load it, and also load it after restarting the game
 - [ ] Trapdoors, handles, gates and levers behave normally
 - [ ] Removing the mod leaves the save working
+- [ ] An NPC blocked by an open door walks through after a few seconds, and the log says "collision off"
+- [ ] The door is solid again afterwards
 - [ ] Auto open: walking toward a door opens it once; walking past does not
 - [ ] Auto open: closing a door by hand does not reopen it immediately
 - [ ] Auto open: locked and loading screen doors are ignored

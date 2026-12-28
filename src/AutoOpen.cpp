@@ -1,6 +1,7 @@
 #include "AutoOpen.h"
 
 #include "ApproachMath.h"
+#include "DoorFilter.h"
 #include "DoorSwing.h"
 #include "Settings.h"
 
@@ -35,26 +36,13 @@ namespace
 
 	std::uint64_t Key(FormID a_door, FormID a_actor) { return (static_cast<std::uint64_t>(a_door) << 32) | a_actor; }
 
-	// Doors we are allowed to open. Load, locked, blocked and special doors are never touched.
-	bool IsEligible(RE::TESObjectREFR& a_ref)
-	{
-		const auto base = a_ref.GetBaseObject();
-		const auto door = base ? base->As<RE::TESObjectDOOR>() : nullptr;
-		if (!door) return false;
-		using Flag = RE::TESObjectDOOR::Flag;
-		if (door->flags.any(Flag::kAutomatic) || door->flags.any(Flag::kHidden) || door->flags.any(Flag::kSliding)) return false;
-		if (a_ref.IsDisabled() || a_ref.IsDeleted() || a_ref.IsMarkedForDeletion()) return false;
-		if (a_ref.extraList.HasType<RE::ExtraTeleport>()) return false;
-		return !a_ref.IsActivationBlocked();
-	}
-
 	void Scan(RE::PlayerCharacter& a_player)
 	{
 		g_doors.clear();
 		auto tes = RE::TES::GetSingleton();
 		if (!tes) return;
 		tes->ForEachReferenceInRange(&a_player, kScanRadius, [](RE::TESObjectREFR* a_ref) {
-			if (a_ref && IsEligible(*a_ref)) {
+			if (a_ref && DoorFilter::IsEligible(*a_ref)) {
 				if (auto root = a_ref->Get3D()) {
 					g_doors.push_back({ a_ref->GetHandle(), DoorSwing::IsSwingDoor(root) });
 				}
@@ -107,7 +95,7 @@ namespace
 				continue;
 			}
 			if (!a_canTrigger || !known || g_latched.contains(key) || ref->IsLocked()) continue;
-			if (!IsEligible(*ref)) continue;
+			if (!DoorFilter::IsEligible(*ref)) continue;
 			if (const auto it = g_cooldown.find(doorID); it != g_cooldown.end() && a_now < it->second) continue;
 			if (!approach::IsApproaching(step.x, step.y, toX, toY, center.z - position.z, g_settings.autoOpenDistance)) continue;
 
@@ -119,7 +107,7 @@ namespace
 		}
 	}
 
-	void Tick(RE::PlayerCharacter& a_player)
+	void Run(RE::PlayerCharacter& a_player)
 	{
 		const auto now = Clock::now();
 		if (now < g_nextCheck) return;
@@ -148,27 +136,11 @@ namespace
 			if (actor && actor->Get3D()) CheckActor(*actor, true, now);
 		}
 	}
-
-	struct PlayerUpdateHook
-	{
-		static void thunk(RE::PlayerCharacter* a_this, float a_delta)
-		{
-			func(a_this, a_delta);
-			Tick(*a_this);
-		}
-		static inline REL::Relocation<decltype(thunk)> func;
-		static constexpr std::size_t idx = 0xAD;
-	};
 }
 
 namespace AutoOpen
 {
-	void Install()
-	{
-		REL::Relocation<std::uintptr_t> vtable{ RE::VTABLE_PlayerCharacter[0] };
-		PlayerUpdateHook::func = vtable.write_vfunc(PlayerUpdateHook::idx, PlayerUpdateHook::thunk);
-		SKSE::log::info("Auto open hook installed");
-	}
+	void Tick(RE::PlayerCharacter& a_player) { Run(a_player); }
 
 	void Reset()
 	{
