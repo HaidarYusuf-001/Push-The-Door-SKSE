@@ -1,4 +1,4 @@
-// Tes matematika arah ayun. Build: cl /std:c++20 /EHsc /I src tests\swing_test.cpp
+// Swing direction math test. Build: cl /std:c++20 /EHsc /I src tests\swing_test.cpp
 #include "SwingMath.h"
 #include <cstdio>
 #include <initializer_list>
@@ -19,7 +19,7 @@ int main()
 {
 	int fail = 0, total = 0;
 	const Vec3 up{ 0, 0, 1 };
-	// semua kombinasi: arah daun pintu, arah hadap, arah animasi, sisi aktor
+	// every combination of leaf direction, door facing, animation direction and actor side
 	for (float facing = 0.0f; facing < 6.28f; facing += 0.37f) {
 		for (float leafX : { 64.0f, -64.0f }) {
 			for (float open : { 1.6f, -1.6f }) {
@@ -32,7 +32,7 @@ int main()
 					Pose now = rest;
 					now.rot = Yaw(open) * rest.rot;
 					Pose result = SwingsTowardActor(rest, now, leaf, n, actor) ? Mirror(rest, now, &n) : now;
-					// hasil akhir harus selalu berada di sisi berlawanan dari aktor
+					// the result must always end up on the opposite side from the actor
 					const float doorSide = (result.rot * leaf).Dot(n);
 					const float aSide = (actor - (rest.pos + rest.rot * leaf)).Dot(n);
 					++total;
@@ -41,7 +41,7 @@ int main()
 			}
 		}
 	}
-	// trapdoor / gagang (sumbu horizontal) tidak boleh dianggap pintu ayun, sekecil apa pun sudutnya
+	// trapdoors and handles (horizontal axis) must never count as swing doors, at any angle
 	for (float deg : { 1.0f, 5.0f, 8.0f, 45.0f, 90.0f }) {
 		const float a = deg * 0.0174533f;
 		Mat3 x;
@@ -59,6 +59,6 @@ int main()
 		if (IsVerticalSwing(y, up)) ++fail;
 		if (!IsVerticalSwing(Yaw(a), up)) ++fail;
 	}
-	std::printf("%d/%d lulus\n", total - fail, total);
+	std::printf("%d/%d passed\n", total - fail, total);
 	return fail ? 1 : 0;
 }

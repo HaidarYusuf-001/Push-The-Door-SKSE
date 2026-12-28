@@ -1,10 +1,10 @@
 cmake_minimum_required(VERSION 4.2)
-project(SmartDoorDirection VERSION 0.1.0 LANGUAGES CXX C)
+project(PushTheDoor VERSION 0.2.0 LANGUAGES CXX C)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Satu DLL untuk SE (1.5.97) dan AE (1.6.x, 1.7.x). VR dimatikan.
+# One DLL for SE (1.5.97) and AE (1.6.x, 1.7.x). VR is disabled.
 set(ENABLE_SKYRIM_VR OFF CACHE BOOL "" FORCE)
 set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory(extern/CommonLibSSE-NG CommonLibSSE EXCLUDE_FROM_ALL)
@@ -15,6 +15,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
 	SOURCES
 		src/main.cpp
 		src/DoorSwing.cpp
+		src/AutoOpen.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE src)
@@ -22,6 +23,8 @@ target_precompile_headers(${PROJECT_NAME} PRIVATE src/PCH.h)
 target_compile_options(${PROJECT_NAME} PRIVATE /utf-8 /permissive-)
 
 enable_testing()
-add_executable(swing_test tests/swing_test.cpp)
-target_include_directories(swing_test PRIVATE src)
-add_test(NAME swing COMMAND swing_test)
+foreach(test swing_test approach_test)
+	add_executable(${test} tests/${test}.cpp)
+	target_include_directories(${test} PRIVATE src)
+	add_test(NAME ${test} COMMAND ${test})
+endforeach()

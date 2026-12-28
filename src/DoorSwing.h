@@ -2,6 +2,8 @@
 
 namespace DoorSwing
 {
-	void Install();         // pasang hook
-	void RegisterSaving();  // daftarkan co-save SKSE
+	bool IsSwingDoor(RE::NiAVObject* a_root);  // has an animated "Open" sequence
+	void OnPostLoadGame();
+	void Install();         // install hooks
+	void RegisterSaving();  // register the SKSE co-save
 }

@@ -19,12 +19,12 @@ namespace
 
 	struct Node
 	{
-		RE::NiPointer<RE::NiAVObject> object;  // menahan node agar pointer tidak dipakai ulang
-		swing::Pose rest;                      // pose tertutup
-		swing::Pose written;                   // pose terakhir yang kita tulis
-		swing::Pose source;                    // pose animasi asli sebelum dicerminkan
+		RE::NiPointer<RE::NiAVObject> object;  // keeps the node alive so its address is not reused
+		swing::Pose rest;                      // closed pose
+		swing::Pose written;                   // last pose we wrote
+		swing::Pose source;                    // original animated pose before mirroring
 		bool hasWritten{ false };
-		swing::Vec3 leaf;  // pusat daun pintu dalam ruang lokal node
+		swing::Vec3 leaf;  // leaf centre in node-local space
 		bool hasLeaf{ false };
 	};
 
@@ -36,7 +36,7 @@ namespace
 		std::vector<Node> nodes;
 	};
 
-	// Disimpan di co-save: pose tertutup, supaya bisa dipulihkan walau pintu sudah terbuka.
+	// Stored in the co-save: the closed pose, so it can be restored while the door is open.
 	struct SavedNode
 	{
 		std::string name;
@@ -46,10 +46,10 @@ namespace
 	std::shared_mutex g_lock;
 	std::unordered_map<FormID, Door> g_doors;
 	std::unordered_map<RE::NiAVObject*, FormID> g_index;
-	std::unordered_map<FormID, std::vector<SavedNode>> g_mirrored;  // pintu yang sedang terbuka terbalik
+	std::unordered_map<FormID, std::vector<SavedNode>> g_mirrored;  // doors currently open in the mirrored direction
 	std::atomic_bool g_tracking{ false };
 
-	// ---------- konversi tipe ----------
+	// ---------- type conversion ----------
 	swing::Vec3 ToVec(const RE::NiPoint3& v) { return { v.x, v.y, v.z }; }
 
 	swing::Mat3 ToMat(const RE::NiMatrix3& m)
@@ -88,7 +88,7 @@ namespace
 		n.hasLeaf = true;
 	}
 
-	// ---------- pencarian node animasi ----------
+	// ---------- finding animated nodes ----------
 	RE::NiControllerManager* FindManager(RE::NiAVObject* a_object, int a_depth = 0)
 	{
 		if (!a_object || a_depth > 8) return nullptr;
@@ -103,8 +103,8 @@ namespace
 		return nullptr;
 	}
 
-	// Node yang digerakkan sequence "Open". Kosong untuk pintu tanpa sequence
-	// (mis. berbasis Havok behavior), sehingga pintu itu dibiarkan vanilla.
+	// Nodes moved by the "Open" sequence. Empty for doors without one (for example
+	// Havok behaviour doors), which are therefore left vanilla.
 	std::vector<RE::NiAVObject*> AnimatedNodes(RE::NiAVObject* a_root)
 	{
 		std::vector<RE::NiAVObject*> out;
@@ -121,7 +121,7 @@ namespace
 		return out;
 	}
 
-	// ---------- pelacakan (semua dipanggil saat g_lock dipegang) ----------
+	// ---------- tracking (all called while g_lock is held) ----------
 	void Untrack(FormID a_id)
 	{
 		if (auto it = g_doors.find(a_id); it != g_doors.end()) {
@@ -150,7 +150,7 @@ namespace
 		return &door;
 	}
 
-	// Pasang ulang status terbalik pada 3D pintu yang baru dibuat / baru di-load.
+	// Reapply the mirrored state to newly created or newly loaded door 3D.
 	void Restore(RE::TESObjectREFR& a_ref, RE::NiAVObject* a_root)
 	{
 		const auto id = a_ref.GetFormID();
@@ -175,7 +175,7 @@ namespace
 		g_tracking = true;
 	}
 
-	// Lepas pintu yang 3D-nya sudah tidak dimuat.
+	// Drop doors whose 3D is no longer loaded.
 	void PurgeUnloaded()
 	{
 		std::vector<FormID> gone;
@@ -190,19 +190,19 @@ namespace
 	{
 		if (!g_settings.enabled || !a_door) return;
 
-		// Hanya saat pintu tertutup. Saat menutup, keputusan lama dipertahankan.
+		// Only act on a closed door. While closing, the earlier decision is kept.
 		const auto state = RE::BGSOpenCloseForm::GetOpenState(a_door);
 		if (state == OpenState::kOpen || state == OpenState::kOpening || state == OpenState::kClosing) return;
 
 		std::unique_lock lock(g_lock);
-		// Pintu tertutup: status lama selalu dibuang, siapa pun pengaktifnya.
+		// Closed door: always discard the old state, whoever activates it.
 		g_mirrored.erase(a_door->GetFormID());
 		Untrack(a_door->GetFormID());
 		PurgeUnloaded();
 
 		if (!a_activator) return;
 		auto actor = a_activator->As<RE::Actor>();
-		if (!actor) return;  // tuas, skrip, dll: biarkan vanilla
+		if (!actor) return;  // levers, scripts, etc.: leave vanilla
 		if (!actor->IsPlayerRef() && !g_settings.affectNPCs) return;
 		if (!g_settings.affectLoadDoors && a_door->extraList.HasType<RE::ExtraTeleport>()) return;
 
@@ -214,8 +214,8 @@ namespace
 		}
 	}
 
-	// Dipanggil setelah animasi menulis transform lokal, sebelum transform
-	// world dan collision dihitung.
+	// Called after the animation writes the local transform, before world
+	// transforms and collision are computed.
 	void Adjust(RE::NiAVObject* a_object)
 	{
 		const auto indexed = g_index.find(a_object);
@@ -228,8 +228,8 @@ namespace
 
 			auto now = ReadPose(*a_object);
 			if (n.hasWritten) {
-				// Channel yang belum ditulis ulang engine masih berisi nilai cermin kita:
-				// kembalikan ke nilai aslinya supaya tidak dicerminkan dua kali.
+				// A channel the engine did not rewrite still holds our mirrored value:
+				// restore the original so it is not mirrored twice.
 				const bool sameRot = SameRot(now, n.written);
 				const bool samePos = SamePos(now, n.written);
 				if (sameRot && samePos) return;
@@ -256,8 +256,8 @@ namespace
 			const auto& parent = a_object->parent->world;
 			const auto toParent = ToMat(parent.rotate).Transpose();
 			const auto up = toParent * swing::Vec3{ 0, 0, 1 };
-			// trapdoor, gagang, dll. Dekat 180 derajat sumbu tidak terdefinisi, jadi pintu
-			// yang sudah diputuskan tetap diterima.
+			// Skip trapdoors, handles, etc. Near 180 degrees the axis is undefined, so a
+			// door that was already decided is still accepted.
 			const bool nearFlip = angle > 2.9f && door.decision != Decision::kUndecided;
 			if (!nearFlip && !swing::IsVerticalSwing(delta, up)) return;
 
@@ -300,7 +300,7 @@ namespace
 		static constexpr std::size_t idx = 0x37;
 	};
 
-	// Saat 3D pintu dibuat ulang (load save / masuk cell), pasang lagi status terbalik.
+	// When door 3D is rebuilt (loading a save, entering a cell), reapply the mirrored state.
 	struct Clone3DHook
 	{
 		static RE::NiAVObject* thunk(RE::TESObjectDOOR* a_this, RE::TESObjectREFR* a_ref)
@@ -309,9 +309,9 @@ namespace
 			if (g_settings.enabled && root && a_ref) {
 				std::unique_lock lock(g_lock);
 				const auto id = a_ref->GetFormID();
-				Untrack(id);  // node lama sudah tidak berlaku
+				Untrack(id);  // the old nodes are no longer valid
 				if (g_mirrored.contains(id)) {
-					SKSE::log::info("Memulihkan pintu {:08X} (Clone3D)", id);
+					SKSE::log::info("Restoring door {:08X} (Clone3D)", id);
 					Restore(*a_ref, root);
 				}
 			}
@@ -359,7 +359,7 @@ namespace
 		static constexpr std::size_t idx = 0x27;
 	};
 
-	// Menyimpan fungsi asli, jadi hook mod lain pada slot yang sama tetap jalan.
+	// Chains to the original function, so other hooks on the same slot keep working.
 	template <class Hook>
 	void WriteHook(REL::VariantID a_vtable)
 	{
@@ -368,9 +368,9 @@ namespace
 	}
 
 	// ---------- co-save ----------
-	// Berisi FormID pintu yang sedang terbuka terbalik beserta pose tertutupnya.
-	// Tidak ada ESP/skrip, jadi save utama tidak disentuh.
-	constexpr std::uint32_t kUniqueID = 'ADOR';
+	// Holds the FormIDs of mirrored open doors and their closed poses.
+	// No ESP and no scripts, so the main save is never touched.
+	constexpr std::uint32_t kUniqueID = 'PTDR';
 	constexpr std::uint32_t kRecord = 'MIRR';
 	constexpr std::uint32_t kVersion = 1;
 
@@ -424,16 +424,15 @@ namespace
 		}
 	}
 
-	// Untuk pintu yang 3D-nya sudah dibuat sebelum co-save selesai dibaca.
-	void OnMessage(SKSE::MessagingInterface::Message* a_message)
+	// For doors whose 3D was created before the co-save had been read.
+	void RestoreLoadedDoors()
 	{
-		if (a_message->type != SKSE::MessagingInterface::kPostLoadGame) return;
 		std::unique_lock lock(g_lock);
 		for (const auto& [id, nodes] : g_mirrored) {
 			auto ref = RE::TESForm::LookupByID<RE::TESObjectREFR>(id);
 			if (!ref || g_doors.contains(id)) continue;
 			if (auto root = ref->Get3D()) {
-				SKSE::log::info("Memulihkan pintu {:08X} (setelah load)", id);
+				SKSE::log::info("Restoring door {:08X} (after load)", id);
 				Restore(*ref, root);
 			}
 		}
@@ -451,13 +450,17 @@ namespace
 
 namespace DoorSwing
 {
+	bool IsSwingDoor(RE::NiAVObject* a_root) { return !AnimatedNodes(a_root).empty(); }
+
+	void OnPostLoadGame() { RestoreLoadedDoors(); }
+
 	void Install()
 	{
 		WriteHook<ActivateHook>(RE::VTABLE_TESObjectDOOR[0]);
 		WriteHook<Clone3DHook>(RE::VTABLE_TESObjectDOOR[0]);
 		WriteHook<MultiTargetHook>(RE::VTABLE_NiMultiTargetTransformController[0]);
 		WriteHook<SingleTargetHook>(RE::VTABLE_NiTransformController[0]);
-		SKSE::log::info("Hook terpasang");
+		SKSE::log::info("Door direction hooks installed");
 	}
 
 	void RegisterSaving()
@@ -467,6 +470,5 @@ namespace DoorSwing
 		serialization->SetSaveCallback(Save);
 		serialization->SetLoadCallback(Load);
 		serialization->SetRevertCallback(Revert);
-		SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
 	}
 }

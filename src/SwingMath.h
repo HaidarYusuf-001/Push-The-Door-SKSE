@@ -1,5 +1,5 @@
 #pragma once
-// Matematika murni (tanpa dependensi game) supaya bisa dites terpisah.
+// Pure math with no game dependencies, so it can be unit tested on its own.
 #include <cmath>
 
 namespace swing
@@ -42,7 +42,7 @@ namespace swing
 		}
 	};
 
-	// Transform lokal sebuah node (relatif terhadap parent).
+	// Local transform of a node (relative to its parent).
 	struct Pose
 	{
 		Mat3 rot;
@@ -50,9 +50,9 @@ namespace swing
 		float scale{ 1.0f };
 	};
 
-	constexpr float kRestAngle = 0.0087f;    // 0.5 derajat
-	constexpr float kDecideAngle = 0.0175f;  // 1 derajat
-	constexpr float kMinLever = 16.0f;       // pusat daun pintu harus cukup jauh dari engsel
+	constexpr float kRestAngle = 0.0087f;    // 0.5 degrees
+	constexpr float kDecideAngle = 0.0175f;  // 1 degree
+	constexpr float kMinLever = 16.0f;       // the leaf centre must be far enough from the hinge
 
 	inline float RotationAngle(const Mat3& d)
 	{
@@ -61,10 +61,10 @@ namespace swing
 		return std::acos(c);
 	}
 
-	// Rotasi yang diterapkan animasi terhadap posisi tertutup.
+	// Rotation the animation has applied relative to the closed pose.
 	inline Mat3 Delta(const Pose& rest, const Pose& now) { return now.rot * rest.rot.Transpose(); }
 
-	// true jika sumbu rotasinya (kira-kira) vertikal: pintu ayun, bukan trapdoor.
+	// True if the rotation axis is roughly vertical: a swinging door, not a trapdoor.
 	inline bool IsVerticalSwing(const Mat3& delta, const Vec3& up)
 	{
 		const Vec3 axis{ delta.m[2][1] - delta.m[1][2], delta.m[0][2] - delta.m[2][0], delta.m[1][0] - delta.m[0][1] };
@@ -72,8 +72,8 @@ namespace swing
 		return length > 1e-4f && std::fabs(axis.Dot(up)) / length > 0.95f;
 	}
 
-	// Normal bidang pintu saat tertutup (horizontal). false jika tidak bisa ditentukan.
-	// leaf = pusat geometri daun pintu dalam ruang lokal node.
+	// Horizontal normal of the closed door plane. False if it cannot be determined.
+	// leaf = geometric centre of the door leaf in node-local space.
 	inline bool DoorNormal(const Pose& rest, const Vec3& leaf, const Vec3& up, Vec3& normal)
 	{
 		Vec3 arm = rest.rot * (leaf * rest.scale);
@@ -84,7 +84,7 @@ namespace swing
 		return true;
 	}
 
-	// true jika animasi vanilla menggerakkan daun pintu KE ARAH aktor.
+	// True if the vanilla animation moves the door leaf TOWARD the actor.
 	inline bool SwingsTowardActor(const Pose& rest, const Pose& now, const Vec3& leaf, const Vec3& normal, const Vec3& actor)
 	{
 		const Vec3 closed = rest.pos + rest.rot * (leaf * rest.scale);
@@ -94,7 +94,7 @@ namespace swing
 		return side * move > 0.0f;
 	}
 
-	// Cerminkan gerakan terhadap bidang pintu.
+	// Mirror the movement across the door plane.
 	inline Pose Mirror(const Pose& rest, const Pose& now, const Vec3* normal)
 	{
 		Pose out = now;

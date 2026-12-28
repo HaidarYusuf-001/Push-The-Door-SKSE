@@ -1,0 +1,121 @@
+# Push the Door
+
+An SKSE plugin for Skyrim Special Edition that makes doors always swing **away** from whoever opens them, so they no longer shove you back or trap you.
+
+Optionally, doors can also open by themselves when the player or an NPC walks toward them.
+
+> **Status:** beta. Test on a backup save.
+
+## Features
+
+- Doors swing away from the player and from NPCs
+- Optional auto open (off by default)
+- No ESP, no Papyrus scripts, no mesh edits
+- Safe to install or remove in the middle of a playthrough
+- Works without any configuration
+
+## Supported versions
+
+| Skyrim | SKSE64 | Address Library |
+|---|---|---|
+| 1.5.97 | 2.0.20 | SE files |
+| 1.6.1170 (Steam) | 2.2.6 | AE files |
+| 1.6.1179 (GOG) | 2.2.6 GOG build | AE files |
+| 1.7.104 | 2.3.1 | All in One v13 or newer |
+
+VR is not supported.
+
+## Install
+
+Requirements:
+
+1. [SKSE64](https://skse.silverlock.org) matching your game version
+2. [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
+3. Latest Microsoft Visual C++ Redistributable (x64)
+
+Install `PushTheDoor-x.y.z.zip` with Mod Organizer 2 or Vortex, then start the game through SKSE. To install manually, copy the `SKSE` folder into the game's `Data` folder.
+
+If you used an earlier test build, delete `AdaptiveDoors.dll` / `SmartDoorDirection.dll` and their INI files first. Two copies must not run together.
+
+**Uninstall:** remove the mod. No save cleaning is needed. A door that was open in the reversed direction returns to its vanilla direction.
+
+## Settings
+
+`Data\SKSE\Plugins\PushTheDoor.ini`. Restart the game after editing.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `bEnabled` | 1 | Doors swing away from whoever opens them |
+| `bAffectNPCs` | 1 | Also for doors opened by NPCs |
+| `bAffectLoadDoors` | 0 | Also for loading screen doors (experimental) |
+| `bAutoOpen` | 0 | Doors open when someone walks toward them |
+| `bAutoOpenNPCs` | 1 | NPCs trigger auto open (near the player only) |
+| `bAutoOpenWhileSneaking` | 0 | Auto open while you sneak |
+| `iAutoOpenDistance` | 200 | Trigger distance, 100 to 400 |
+
+### About auto open
+
+It only opens unlocked swinging doors. It skips locked, loading screen, sliding, hidden, automatic and activation-blocked doors. It does not close doors. After you close a door by hand, it will not reopen until you step away.
+
+Opening is a normal activation, so scripts attached to a door (quest or trap doors) run as if you had opened it yourself.
+
+## Build from source
+
+### Tools
+
+- Visual Studio 2026 with **Desktop development with C++** (MSVC v145, Windows 11 SDK, C++ CMake tools, vcpkg). CMake 4.2 or newer is required.
+- Git for Windows
+
+### Steps
+
+Open **Developer PowerShell for VS 2026**:
+
+```powershell
+cd C:\dev
+git clone --recurse-submodules https://github.com/HaidarYusuf-001/Smart-Door-Direction-SKSE.git PushTheDoor
+cd PushTheDoor
+cmake --preset vs2026
+cmake --build --preset release
+ctest --preset release
+powershell -ExecutionPolicy Bypass -File .\package.ps1
+```
+
+Output: `build\Release\PushTheDoor.dll` and `PushTheDoor-0.2.0.zip`. The first build takes a while because dependencies are compiled.
+
+If `$env:VCPKG_ROOT` is empty:
+
+```powershell
+git clone https://github.com/microsoft/vcpkg C:\dev\vcpkg
+C:\dev\vcpkg\bootstrap-vcpkg.bat
+$env:VCPKG_ROOT = "C:\dev\vcpkg"
+```
+
+| Problem | Fix |
+|---|---|
+| `extern/CommonLibSSE-NG` is empty | `git submodule update --init` |
+| Generator `Visual Studio 18 2026` unknown | Use the VS 2026 developer shell (CMake 4.2+) |
+| `vcpkg.cmake` not found | Set `VCPKG_ROOT` |
+| Stale configuration | Delete the `build` folder |
+
+## Test checklist
+
+The log is at `Documents\My Games\Skyrim Special Edition\SKSE\PushTheDoor.log` (GOG: `Skyrim Special Edition GOG`).
+
+- [ ] Doors swing away from both sides, including double doors
+- [ ] Collision matches the visible door, and you are not pushed or stuck
+- [ ] Closing has no visual jump
+- [ ] NPCs open doors from both sides
+- [ ] Save with a reversed door open, load it, and also load it after restarting the game
+- [ ] Trapdoors, handles, gates and levers behave normally
+- [ ] Removing the mod leaves the save working
+- [ ] Auto open: walking toward a door opens it once; walking past does not
+- [ ] Auto open: closing a door by hand does not reopen it immediately
+- [ ] Auto open: locked and loading screen doors are ignored
+
+## Compatibility
+
+Meshes and records are not edited, and hooks call the original functions. Doors without a standard `Open` animation are left vanilla. Mods that take over door movement (for example physics doors) may conflict.
+
+## License
+
+GPL-3.0 with the modding exception in `EXCEPTIONS.md`. Built with [CommonLibSSE-NG](https://github.com/alandtse/CommonLibSSE-NG).
