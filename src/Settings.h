@@ -1,10 +1,14 @@
 #pragma once
 
 #include <algorithm>
+#include <string>
 
 // Declared manually: including <Windows.h> can clash with CommonLibSSE.
 extern "C" __declspec(dllimport) unsigned int __stdcall GetPrivateProfileIntW(
 	const wchar_t* a_section, const wchar_t* a_key, int a_default, const wchar_t* a_file);
+
+extern "C" __declspec(dllimport) unsigned long __stdcall GetPrivateProfileStringA(
+	const char* a_section, const char* a_key, const char* a_default, char* a_out, unsigned long a_size, const char* a_file);
 
 // Every value has a default, so the mod works even without the INI file.
 struct Settings
@@ -20,6 +24,14 @@ struct Settings
 	float autoOpenDistance{ 200.0f };
 	// free NPCs that keep walking into an open door
 	bool unstuckNPCs{ true };
+
+	// doors that keep their vanilla direction (cabinets, wardrobes, ...)
+	std::string excludeKeywords{ "cabinet,cupboard,wardrobe,armoire,dresser,hutch,showcase,display case" };
+	std::string includeKeywords;
+	std::string excludeForms;
+	int minDoorHeight{ 96 };
+	bool requireNavmeshLink{ false };
+	bool logDoors{ false };
 
 	void Load()
 	{
@@ -39,5 +51,19 @@ struct Settings
 		const int distance = read(L"AutoOpen", L"iAutoOpenDistance", static_cast<int>(autoOpenDistance));
 		autoOpenDistance = static_cast<float>(std::clamp(distance, 100, 400));
 		unstuckNPCs = flag(L"Unstuck", L"bUnstuckNPCs", unstuckNPCs);
+
+		// Read as bytes, so a UTF-8 INI matches the game's UTF-8 names.
+		const auto text = [](const char* a_key, std::string& a_value) {
+			char buffer[4096]{};
+			GetPrivateProfileStringA("Exclusions", a_key, a_value.c_str(), buffer, sizeof(buffer),
+				".\\Data\\SKSE\\Plugins\\PushTheDoor.ini");
+			a_value = buffer;
+		};
+		text("sExcludeKeywords", excludeKeywords);
+		text("sIncludeKeywords", includeKeywords);
+		text("sExcludeForms", excludeForms);
+		minDoorHeight = std::clamp(read(L"Exclusions", L"iMinDoorHeight", minDoorHeight), 0, 1000);
+		requireNavmeshLink = flag(L"Exclusions", L"bRequireNavmeshLink", requireNavmeshLink);
+		logDoors = flag(L"Exclusions", L"bLogDoors", logDoors);
 	}
 };

@@ -1,6 +1,7 @@
 #include "AutoOpen.h"
 
 #include "ApproachMath.h"
+#include "DoorExclusion.h"
 #include "DoorFilter.h"
 #include "DoorSwing.h"
 #include "Settings.h"
@@ -42,7 +43,7 @@ namespace
 		auto tes = RE::TES::GetSingleton();
 		if (!tes) return;
 		tes->ForEachReferenceInRange(&a_player, kScanRadius, [](RE::TESObjectREFR* a_ref) {
-			if (a_ref && DoorFilter::IsEligible(*a_ref)) {
+			if (a_ref && DoorFilter::IsEligible(*a_ref) && !DoorExclusion::IsExcluded(*a_ref)) {
 				if (auto root = a_ref->Get3D()) {
 					g_doors.push_back({ a_ref->GetHandle(), DoorSwing::IsSwingDoor(root) });
 				}

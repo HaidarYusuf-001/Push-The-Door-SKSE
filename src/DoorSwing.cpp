@@ -1,5 +1,6 @@
 #include "DoorSwing.h"
 
+#include "DoorExclusion.h"
 #include "Settings.h"
 #include "SwingMath.h"
 
@@ -200,6 +201,9 @@ namespace
 		Untrack(a_door->GetFormID());
 		PurgeUnloaded();
 
+		DoorExclusion::Log(*a_door);
+		if (DoorExclusion::IsExcluded(*a_door)) return;  // cabinets etc.: leave vanilla
+
 		if (!a_activator) return;
 		auto actor = a_activator->As<RE::Actor>();
 		if (!actor) return;  // levers, scripts, etc.: leave vanilla
@@ -310,6 +314,8 @@ namespace
 				std::unique_lock lock(g_lock);
 				const auto id = a_ref->GetFormID();
 				Untrack(id);  // the old nodes are no longer valid
+				// Saved by an older version or other settings: forget it.
+				if (DoorExclusion::IsExcluded(*a_ref)) g_mirrored.erase(id);
 				if (g_mirrored.contains(id)) {
 					SKSE::log::info("Restoring door {:08X} (Clone3D)", id);
 					Restore(*a_ref, root);
@@ -428,6 +434,10 @@ namespace
 	void RestoreLoadedDoors()
 	{
 		std::unique_lock lock(g_lock);
+		std::erase_if(g_mirrored, [](const auto& a_entry) {
+			const auto ref = RE::TESForm::LookupByID<RE::TESObjectREFR>(a_entry.first);
+			return ref && DoorExclusion::IsExcluded(*ref);
+		});
 		for (const auto& [id, nodes] : g_mirrored) {
 			auto ref = RE::TESForm::LookupByID<RE::TESObjectREFR>(id);
 			if (!ref || g_doors.contains(id)) continue;

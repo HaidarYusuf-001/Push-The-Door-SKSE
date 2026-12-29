@@ -1,4 +1,5 @@
 #include "AutoOpen.h"
+#include "DoorExclusion.h"
 #include "DoorSwing.h"
 #include "Settings.h"
 #include "Unstuck.h"
@@ -40,6 +41,7 @@ SKSE_PLUGIN_LOAD(const SKSE::LoadInterface* a_skse)
 {
 	SKSE::Init(a_skse);  // also sets up logging
 	g_settings.Load();
+	DoorExclusion::Configure(g_settings);
 	SKSE::log::info("Runtime {}, direction={}, npc={}, loadDoors={}, autoOpen={}, unstuck={}", REL::Module::get().version().string(),
 		g_settings.enabled, g_settings.affectNPCs, g_settings.affectLoadDoors, g_settings.autoOpen,
 		g_settings.unstuckNPCs);

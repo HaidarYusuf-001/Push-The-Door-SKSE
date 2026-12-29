@@ -11,6 +11,7 @@ Optionally, doors can also open by themselves when the player or an NPC walks to
 - Doors swing away from the player and from NPCs
 - Optional auto open (off by default)
 - Frees NPCs that keep walking into an open door
+- Leaves cabinets, wardrobes and other furniture doors vanilla
 - No ESP, no Papyrus scripts, no mesh edits
 - Safe to install or remove in the middle of a playthrough
 - Works without any configuration
@@ -55,6 +56,21 @@ If you used an earlier test build, delete `AdaptiveDoors.dll` / `SmartDoorDirect
 | `iAutoOpenDistance` | 200 | Trigger distance, 100 to 400 |
 | `bUnstuckNPCs` | 1 | Free NPCs stuck on an open door |
 
+### Exclusions
+
+Excluded doors keep their vanilla direction and are never auto opened. Set these in the `[Exclusions]` section.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `sExcludeKeywords` | cabinet, cupboard, wardrobe, armoire, dresser, hutch, showcase, display case | Matched against name, model path and editor ID |
+| `sIncludeKeywords` | empty | Always push these, overriding keywords, size and navmesh |
+| `sExcludeForms` | empty | `Plugin.esp\|0x1234`, comma separated; the reference or its base door |
+| `iMinDoorHeight` | 96 | Lower doors are treated as furniture, 0 = off |
+| `bRequireNavmeshLink` | 0 | Experimental: only push doors linked to the navmesh |
+| `bLogDoors` | 0 | Log each activated door and the decision |
+
+If a door is still pushed, set `bLogDoors=1`, activate it, and copy its `form=` value from the log into `sExcludeForms`.
+
 ### About stuck NPCs
 
 An open door can cover the only path an NPC has. If an NPC next to an open door keeps trying to move but stays in the same spot for about 2 seconds, the moving part of that door stops colliding. Collision returns after at least 4 seconds once the doorway is clear, after 20 seconds at most, or when the door closes. The frame stays solid. During that time the player can also walk through that door leaf. Only doors within 3000 units of the player are checked.
@@ -86,7 +102,7 @@ ctest --preset release
 powershell -ExecutionPolicy Bypass -File .\package.ps1
 ```
 
-Output: `build\Release\PushTheDoor.dll` and `PushTheDoor-0.3.0.zip`. The first build takes a while because dependencies are compiled.
+Output: `build\Release\PushTheDoor.dll` and `PushTheDoor-0.4.0.zip`. The first build takes a while because dependencies are compiled.
 
 If `$env:VCPKG_ROOT` is empty:
 
@@ -112,6 +128,7 @@ The log is at `Documents\My Games\Skyrim Special Edition\SKSE\PushTheDoor.log` (
 - [ ] Closing has no visual jump
 - [ ] NPCs open doors from both sides
 - [ ] Save with a reversed door open, load it, and also load it after restarting the game
+- [ ] Cabinets and wardrobes (e.g. Legacy of the Dragonborn Safehouse) open as in vanilla, also with auto open on
 - [ ] Trapdoors, handles, gates and levers behave normally
 - [ ] Removing the mod leaves the save working
 - [ ] An NPC blocked by an open door walks through after a few seconds, and the log says "collision off"
