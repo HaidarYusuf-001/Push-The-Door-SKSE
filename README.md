@@ -4,7 +4,6 @@ An SKSE plugin for Skyrim Special Edition that makes doors always swing **away**
 
 Optionally, doors can also open by themselves when the player or an NPC walks toward them.
 
-> **Status:** beta. Test on a backup save.
 
 ## Features
 
