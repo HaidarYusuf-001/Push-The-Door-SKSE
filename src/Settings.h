@@ -24,6 +24,9 @@ struct Settings
 	float autoOpenDistance{ 200.0f };
 	// free NPCs that keep walking into an open door
 	bool unstuckNPCs{ true };
+	// pull instead of pushing into something, and let the pulled door pass through actors
+	bool preventBlockedPush{ true };
+	bool noCollisionWhilePulling{ true };
 
 	// doors that keep their vanilla direction (cabinets, wardrobes, ...)
 	std::string excludeKeywords{ "cabinet,cupboard,wardrobe,armoire,dresser,hutch,showcase,display case" };
@@ -51,6 +54,8 @@ struct Settings
 		const int distance = read(L"AutoOpen", L"iAutoOpenDistance", static_cast<int>(autoOpenDistance));
 		autoOpenDistance = static_cast<float>(std::clamp(distance, 100, 400));
 		unstuckNPCs = flag(L"Unstuck", L"bUnstuckNPCs", unstuckNPCs);
+		preventBlockedPush = flag(L"Obstacles", L"bPreventBlockedPush", preventBlockedPush);
+		noCollisionWhilePulling = flag(L"Obstacles", L"bNoCollisionWhilePulling", noCollisionWhilePulling);
 
 		// Read as bytes, so a UTF-8 INI matches the game's UTF-8 names.
 		const auto text = [](const char* a_key, std::string& a_value) {

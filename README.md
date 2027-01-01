@@ -4,13 +4,14 @@ An SKSE plugin for Skyrim Special Edition that makes doors always swing **away**
 
 Optionally, doors can also open by themselves when the player or an NPC walks toward them.
 
-> **Status:** beta. Test on a backup save.
 
 ## Features
 
 - Doors swing away from the player and from NPCs
 - Optional auto open (off by default)
 - Frees NPCs that keep walking into an open door
+- Pulls instead of pushing when something is in the way (on by default)
+- A pulled door does not collide while it opens, so it cannot shove you back (on by default)
 - Leaves cabinets, wardrobes and other furniture doors vanilla
 - No ESP, no Papyrus scripts, no mesh edits
 - Safe to install or remove in the middle of a playthrough
@@ -71,6 +72,17 @@ Excluded doors keep their vanilla direction and are never auto opened. Set these
 
 If a door is still pushed, set `bLogDoors=1`, activate it, and copy its `form=` value from the log into `sExcludeForms`.
 
+### Obstacles and pulled doors
+
+| Setting (`[Obstacles]`) | Default | Meaning |
+|---|---|---|
+| `bPreventBlockedPush` | 1 | Pull instead of pushing into objects, clutter or rising ground |
+| `bNoCollisionWhilePulling` | 1 | No door collision while it opens toward you |
+
+Before a door moves, short rays are cast along its path on both sides. If the push side is blocked and the pull side is clear, the door is pulled. If both are blocked, it keeps its vanilla direction. Very small or thin objects can fall between the rays. Both options need `bEnabled=1`.
+
+While a door is pulled, its moving part does not collide until the animation has finished and nobody is standing in it (10 seconds at most). The frame stays solid. This applies to opening, not closing.
+
 ### About stuck NPCs
 
 An open door can cover the only path an NPC has. If an NPC next to an open door keeps trying to move but stays in the same spot for about 2 seconds, the moving part of that door stops colliding. Collision returns after at least 4 seconds once the doorway is clear, after 20 seconds at most, or when the door closes. The frame stays solid. During that time the player can also walk through that door leaf. Only doors within 3000 units of the player are checked.
@@ -102,7 +114,7 @@ ctest --preset release
 powershell -ExecutionPolicy Bypass -File .\package.ps1
 ```
 
-Output: `build\Release\PushTheDoor.dll` and `PushTheDoor-0.4.0.zip`. The first build takes a while because dependencies are compiled.
+Output: `build\Release\PushTheDoor.dll` and `PushTheDoor-0.5.0.zip`. The first build takes a while because dependencies are compiled.
 
 If `$env:VCPKG_ROOT` is empty:
 
@@ -131,6 +143,9 @@ The log is at `Documents\My Games\Skyrim Special Edition\SKSE\PushTheDoor.log` (
 - [ ] Cabinets and wardrobes (e.g. Legacy of the Dragonborn Safehouse) open as in vanilla, also with auto open on
 - [ ] Trapdoors, handles, gates and levers behave normally
 - [ ] Removing the mod leaves the save working
+- [ ] With a crate or table behind a door, it is pulled instead of pushed
+- [ ] With nothing behind it, including near walls and frames, it is still pushed
+- [ ] A pulled door does not shove you, and is solid again afterwards
 - [ ] An NPC blocked by an open door walks through after a few seconds, and the log says "collision off"
 - [ ] The door is solid again afterwards
 - [ ] Auto open: walking toward a door opens it once; walking past does not

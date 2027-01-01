@@ -1,6 +1,9 @@
 #include "DoorSwing.h"
 
+#include "Clearance.h"
+#include "ClearanceMath.h"
 #include "DoorExclusion.h"
+#include "Passable.h"
 #include "Settings.h"
 #include "SwingMath.h"
 
@@ -34,6 +37,7 @@ namespace
 		RE::ObjectRefHandle ref;
 		swing::Vec3 actorPos;
 		Decision decision{ Decision::kUndecided };
+		Clearance::Result clearance;  // obstacles found before the door started to move
 		std::vector<Node> nodes;
 	};
 
@@ -195,11 +199,13 @@ namespace
 		const auto state = RE::BGSOpenCloseForm::GetOpenState(a_door);
 		if (state == OpenState::kOpen || state == OpenState::kOpening || state == OpenState::kClosing) return;
 
-		std::unique_lock lock(g_lock);
-		// Closed door: always discard the old state, whoever activates it.
-		g_mirrored.erase(a_door->GetFormID());
-		Untrack(a_door->GetFormID());
-		PurgeUnloaded();
+		{
+			std::unique_lock lock(g_lock);
+			// Closed door: always discard the old state, whoever activates it.
+			g_mirrored.erase(a_door->GetFormID());
+			Untrack(a_door->GetFormID());
+			PurgeUnloaded();
+		}
 
 		DoorExclusion::Log(*a_door);
 		if (DoorExclusion::IsExcluded(*a_door)) return;  // cabinets etc.: leave vanilla
@@ -212,7 +218,12 @@ namespace
 
 		auto root = a_door->Get3D();
 		if (!root) return;
+		// Raycast before taking g_lock, so the animation hooks never wait on the physics world.
+		Clearance::Result clearance;
+		if (g_settings.preventBlockedPush) clearance = Clearance::Check(*a_door, *actor, FindAnimatedNodes(root));
+		std::unique_lock lock(g_lock);
 		if (auto door = Track(*a_door, root)) {
+			door->clearance = clearance;
 			door->actorPos = ToVec(actor->GetPosition());
 			for (auto& n : door->nodes) CaptureLeaf(n);
 		}
@@ -273,8 +284,16 @@ namespace
 				if (angle < swing::kDecideAngle || !hasNormal) return;
 				const auto actor = (toParent * (door.actorPos - ToVec(parent.translate))) * (1.0f / parent.scale);
 				const bool toward = swing::SwingsTowardActor(n.rest, now, n.leaf, normal, actor);
-				door.decision = toward ? Decision::kMirrored : Decision::kVanilla;
-				if (toward) {
+				const bool wantToward = clearance::WantTowardActor(door.clearance.pushBlocked, door.clearance.pullBlocked, toward);
+				const bool mirror = wantToward != toward;
+				door.decision = mirror ? Decision::kMirrored : Decision::kVanilla;
+				if (wantToward && g_settings.noCollisionWhilePulling) {
+					// Collision is changed on the main thread, outside this animation hook.
+					SKSE::GetTaskInterface()->AddTask([handle = door.ref] {
+						if (const auto ref = handle.get()) Passable::Start(*ref, Passable::Reason::kPull);
+					});
+				}
+				if (mirror) {
 					auto& saved = g_mirrored[id];
 					saved.clear();
 					for (const auto& other : door.nodes) saved.push_back({ other.object->name.c_str(), other.rest });

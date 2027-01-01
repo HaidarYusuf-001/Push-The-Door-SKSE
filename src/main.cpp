@@ -1,6 +1,7 @@
 #include "AutoOpen.h"
 #include "DoorExclusion.h"
 #include "DoorSwing.h"
+#include "Passable.h"
 #include "Settings.h"
 #include "Unstuck.h"
 
@@ -14,6 +15,7 @@ namespace
 		static void thunk(RE::PlayerCharacter* a_this, float a_delta)
 		{
 			func(a_this, a_delta);
+			Passable::Tick(*a_this, a_delta);
 			if (g_settings.autoOpen) AutoOpen::Tick(*a_this);
 			if (g_settings.unstuckNPCs) Unstuck::Tick(*a_this);
 		}
@@ -29,6 +31,7 @@ namespace
 		case SKSE::MessagingInterface::kNewGame:
 			AutoOpen::Reset();
 			Unstuck::Reset();
+			Passable::Reset();
 			break;
 		case SKSE::MessagingInterface::kPostLoadGame:
 			if (g_settings.enabled) DoorSwing::OnPostLoadGame();
@@ -42,15 +45,15 @@ SKSE_PLUGIN_LOAD(const SKSE::LoadInterface* a_skse)
 	SKSE::Init(a_skse);  // also sets up logging
 	g_settings.Load();
 	DoorExclusion::Configure(g_settings);
-	SKSE::log::info("Runtime {}, direction={}, npc={}, loadDoors={}, autoOpen={}, unstuck={}", REL::Module::get().version().string(),
+	SKSE::log::info("Runtime {}, direction={}, npc={}, loadDoors={}, autoOpen={}, unstuck={}, preventBlockedPush={}, noCollisionPull={}", REL::Module::get().version().string(),
 		g_settings.enabled, g_settings.affectNPCs, g_settings.affectLoadDoors, g_settings.autoOpen,
-		g_settings.unstuckNPCs);
+		g_settings.unstuckNPCs, g_settings.preventBlockedPush, g_settings.noCollisionWhilePulling);
 
 	if (g_settings.enabled) {
 		DoorSwing::Install();
 		DoorSwing::RegisterSaving();
 	}
-	if (g_settings.autoOpen || g_settings.unstuckNPCs) {
+	if (g_settings.autoOpen || g_settings.unstuckNPCs || (g_settings.enabled && g_settings.noCollisionWhilePulling)) {
 		REL::Relocation<std::uintptr_t> vtable{ RE::VTABLE_PlayerCharacter[0] };
 		PlayerUpdateHook::func = vtable.write_vfunc(PlayerUpdateHook::idx, PlayerUpdateHook::thunk);
 	}
