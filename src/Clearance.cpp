@@ -53,7 +53,7 @@ namespace
 				return true;
 			}
 			// continue just past the rejected hit
-			const float t = std::min(pick.rayOutput.hitFraction + 0.05f, 1.0f);
+			const float t = (std::min)(pick.rayOutput.hitFraction + 0.05f, 1.0f);
 			if (t >= 1.0f) return false;
 			a_from = { a_from.x + (a_to.x - a_from.x) * t, a_from.y + (a_to.y - a_from.y) * t };
 		}
@@ -94,12 +94,12 @@ namespace Clearance
 			const Point2 arm{ part->worldBound.center.x - hinge.x, part->worldBound.center.y - hinge.y };
 			const float half = std::sqrt(arm.x * arm.x + arm.y * arm.y);
 			if (half < 16.0f) continue;  // handles and other small parts
-			const float width = std::min(half * 2.0f, kMaxWidth);
+			const float width = (std::min)(half * 2.0f, kMaxWidth);
 
 			const auto away = clearance::AwayNormal(hinge, arm, { position.x, position.y });
 			const auto sweepBlocked = [&](Point2 a_normal) {
 				for (const float share : kHeights) {
-					const float z = bottom + std::max(height * share, kFloorMargin);
+					const float z = bottom + (std::max)(height * share, kFloorMargin);
 					for (const float radius : kRadii) {
 						auto from = clearance::ArcPoint(hinge, arm, a_normal, width * radius, kStartAngle);
 						for (int i = 1; i <= kSteps; ++i) {
