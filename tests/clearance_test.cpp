@@ -26,6 +26,9 @@ int main()
 	}
 	check(SegmentDistance({ 5, 10 }, { 0, 0 }, { 10, 0 }) == 10.0f);
 	check(SegmentDistance({ 13, 4 }, { 0, 0 }, { 10, 0 }) == 5.0f);
+	check(!Raised(110, 100, 20));  // small bump
+	check(Raised(150, 100, 20));   // ground climbing in front of a gate
+	check(!Raised(60, 100, 20));   // ground dropping away
 	std::printf("%d/%d passed\n", total - fail, total);
 	return fail ? 1 : 0;
 }

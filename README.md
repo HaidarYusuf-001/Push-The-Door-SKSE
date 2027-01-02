@@ -77,6 +77,7 @@ If a door is still pushed, set `bLogDoors=1`, activate it, and copy its `form=` 
 | Setting (`[Obstacles]`) | Default | Meaning |
 |---|---|---|
 | `bPreventBlockedPush` | 1 | Pull instead of pushing into objects, clutter or rising ground |
+| `iMaxGroundRise` | 20 | Height above the doorway floor that counts as an obstacle (4 to 80) |
 | `bNoCollisionWhilePulling` | 1 | No door collision while it opens toward you |
 
 Before a door moves, short rays are cast along its path on both sides. If the push side is blocked and the pull side is clear, the door is pulled. If both are blocked, it keeps its vanilla direction. Very small or thin objects can fall between the rays. Both options need `bEnabled=1`.
@@ -114,7 +115,7 @@ ctest --preset release
 powershell -ExecutionPolicy Bypass -File .\package.ps1
 ```
 
-Output: `build\Release\PushTheDoor.dll` and `PushTheDoor-0.5.0.zip`. The first build takes a while because dependencies are compiled.
+Output: `build\Release\PushTheDoor.dll` and `PushTheDoor-0.5.1.zip`. The first build takes a while because dependencies are compiled.
 
 If `$env:VCPKG_ROOT` is empty:
 

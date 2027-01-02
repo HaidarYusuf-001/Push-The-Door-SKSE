@@ -36,6 +36,9 @@ namespace clearance
 		return a_pullBlocked ? a_vanillaToward : true;
 	}
 
+	// Would the leaf scrape a surface at a_surface, with the doorway floor at a_sill?
+	inline bool Raised(float a_surface, float a_sill, float a_maxRise) { return a_surface - a_sill > a_maxRise; }
+
 	// Horizontal distance from a point to the segment a-b.
 	inline float SegmentDistance(Point2 a_point, Point2 a, Point2 b)
 	{
